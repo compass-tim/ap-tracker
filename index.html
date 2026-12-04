@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AP Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f12;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: #2a2f3e;
+    --text: #cdd4e8;
+    --text-dim: #5a6380;
+    --text-bright: #eef2ff;
+    --accent: #3b82f6;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; padding: 1.5rem; }
+
+  /* ── HEADER ── */
+  .header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 2rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); gap: 1rem; flex-wrap: wrap; }
+  .header-left { min-width: 0; }
+  .header-left .site-tag { font-family: var(--mono); font-size: 0.62rem; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 0.3rem; }
+  .header-left h1 { font-family: var(--mono); font-size: 1.25rem; font-weight: 600; color: var(--text-bright); letter-spacing: -0.02em; min-height: 1.5em; }
+  .header-left .subtitle { font-size: 0.75rem; color: var(--text-dim); margin-top: 0.2rem; font-family: var(--mono); min-height: 1.2em; }
+  .header-left h1:empty::before { content: 'Loading…'; color: var(--text-dim); }
+  .header-right { display: flex; gap: 1.25rem; align-items: flex-end; flex-shrink: 0; }
+  .stat-box { text-align: right; }
+  .stat-box .label { font-family: var(--mono); font-size: 0.55rem; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+  .stat-box .value { font-family: var(--mono); font-size: 1.5rem; font-weight: 600; color: var(--text-bright); line-height: 1; }
+  .stat-box .value.complete { color: var(--green); }
+  .stat-box .value.in-progress { color: var(--yellow); }
+
+  /* ── BARS ── */
+  .overall-bar-wrap { margin-bottom: 1.5rem; }
+  .overall-bar-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.62rem; color: var(--text-dim); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.4rem; }
+  .bar-track { background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .bar-track.overall { height: 8px; }
+  .bar-fill { height: 100%; border-radius: 2px; transition: width 0.4s ease; background: var(--accent); }
+  .bar-fill.complete { background: var(--green); }
+
+  /* ── TOOLBAR ── */
+  .toolbar { display: flex; gap: 0.6rem; margin-bottom: 1.25rem; flex-wrap: wrap; align-items: center; }
+  .btn { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.65rem 1rem; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text-dim); cursor: pointer; transition: all 0.15s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap; }
+  .btn:hover, .btn:active { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover, .btn.primary:active { background: #2563eb; }
+  .toolbar-sep { flex: 1; }
+  .sync-status { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--text-dim); }
+  .sync-status.saving { color: var(--yellow); }
+  .sync-status.ok { color: var(--green); }
+  .sync-status.error { color: var(--red); }
+
+  /* ── LEGEND ── */
+  .steps-legend { display: flex; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 0.35rem; font-family: var(--mono); font-size: 0.62rem; color: var(--text-dim); letter-spacing: 0.06em; text-transform: uppercase; }
+  .legend-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+
+  /* ── BUILDINGS ── */
+  .building { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 1rem; overflow: hidden; }
+  .building-header { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; cursor: pointer; user-select: none; border-bottom: 1px solid var(--border); transition: background 0.15s; -webkit-tap-highlight-color: transparent; }
+  .building-header:hover, .building-header:active { background: var(--surface2); }
+  .building-toggle { font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); width: 12px; text-align: center; flex-shrink: 0; }
+  .building-name { font-family: var(--mono); font-size: 0.85rem; font-weight: 600; color: var(--text-bright); flex: 1; min-width: 0; }
+  .building-meta { display: flex; gap: 0.75rem; align-items: center; flex-shrink: 0; }
+  .building-floor-count { font-family: var(--mono); font-size: 0.65rem; color: var(--text-dim); }
+  .building-bar-wrap { width: 80px; }
+  @media (max-width: 480px) { .building-bar-wrap { display: none; } }
+  .building-pct { font-family: var(--mono); font-size: 0.85rem; font-weight: 600; color: var(--accent); min-width: 3rem; text-align: right; }
+  .building-pct.complete { color: var(--green); }
+  .building-body { display: none; }
+  .building-body.open { display: block; }
+
+  /* ── DESKTOP TABLE ── */
+  .floors-table { width: 100%; border-collapse: collapse; }
+  .floors-table th { font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); padding: 0.5rem 0.6rem; text-align: left; border-bottom: 1px solid var(--border); }
+  .floors-table th.center { text-align: center; }
+  .floors-table td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .floors-table tr:last-child td { border-bottom: none; }
+  .floor-name-cell { font-family: var(--mono); font-size: 0.78rem; color: var(--text-bright); white-space: nowrap; }
+  .floor-ap-count { font-family: var(--mono); font-size: 0.72rem; color: var(--text-dim); text-align: center; }
+  .step-cell { text-align: center; }
+  .step-input { width: 52px; background: var(--bg); border: 1px solid var(--border); border-radius: 3px; color: var(--text-bright); font-family: var(--mono); font-size: 0.78rem; padding: 0.3rem 0.4rem; text-align: center; outline: none; transition: border-color 0.15s; }
+  .step-input:focus { border-color: var(--accent); }
+  .step-input.full { border-color: var(--green); color: var(--green); }
+  .floor-pct-cell { font-family: var(--mono); font-size: 0.72rem; text-align: right; min-width: 80px; }
+  .floor-pct-val { color: var(--accent); font-weight: 600; }
+  .floor-pct-val.complete { color: var(--green); }
+  .bar-track.floor { height: 4px; width: 100%; margin-top: 4px; }
+  .action-cell { text-align: center; }
+  .del-btn { font-family: var(--mono); font-size: 0.65rem; background: none; border: 1px solid transparent; color: var(--text-dim); cursor: pointer; padding: 0.25rem 0.5rem; border-radius: 3px; transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
+  .del-btn:hover, .del-btn:active { color: var(--red); border-color: var(--red); }
+  .drag-handle { cursor: grab; color: var(--text-dim); font-size: 0.85rem; padding: 0 0.3rem; user-select: none; touch-action: none; }
+  tr.dragging { opacity: 0.4; }
+  tr.drag-over td { border-top: 2px solid var(--accent); }
+
+  /* ── MOBILE CARDS ── */
+  .floor-card { border-bottom: 1px solid var(--border); padding: 1rem; }
+  .floor-card:last-child { border-bottom: none; }
+  .floor-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; gap: 0.5rem; }
+  .floor-card-name { font-family: var(--mono); font-size: 0.9rem; font-weight: 600; color: var(--text-bright); }
+  .floor-card-meta { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+  .floor-card-pct { font-family: var(--mono); font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+  .floor-card-pct.complete { color: var(--green); }
+  .floor-card-bar { height: 3px; background: var(--surface2); border-radius: 2px; margin-bottom: 0.85rem; overflow: hidden; }
+  .floor-card-bar-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.4s ease; }
+  .floor-card-bar-fill.complete { background: var(--green); }
+  .step-rows { display: flex; flex-direction: column; gap: 0.5rem; }
+  .step-row { display: flex; align-items: center; gap: 0.75rem; background: var(--surface2); border-radius: 6px; padding: 0.75rem; }
+  .step-row-label { font-family: var(--mono); font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; flex: 1; }
+  .step-row-fraction { font-family: var(--mono); font-size: 0.68rem; color: var(--text-dim); min-width: 44px; text-align: right; }
+  .step-input-mobile { width: 70px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright); font-family: var(--mono); font-size: 1.1rem; padding: 0.55rem 0.4rem; text-align: center; outline: none; transition: border-color 0.15s; }
+  .step-input-mobile:focus { border-color: var(--accent); }
+  .step-input-mobile.full { border-color: var(--green); color: var(--green); }
+
+  @media (max-width: 640px) {
+    body { padding: 0.85rem; }
+    .header-left h1 { font-size: 1rem; }
+    .stat-box .value { font-size: 1.2rem; }
+    .toolbar { gap: 0.5rem; }
+    .btn { padding: 0.6rem 0.85rem; font-size: 0.65rem; }
+  }
+
+  /* ── MODALS ── */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; align-items: flex-start; justify-content: center; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2rem 1rem; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; width: 380px; max-width: 95vw; margin: auto; }
+  .modal h2 { font-family: var(--mono); font-size: 0.82rem; font-weight: 600; color: var(--text-bright); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 1.2rem; }
+  .form-group { margin-bottom: 1rem; }
+  .form-group label { display: block; font-family: var(--mono); font-size: 0.65rem; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.4rem; }
+  .form-group input, .form-group select { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text-bright); font-family: var(--mono); font-size: 1rem; padding: 0.65rem 0.85rem; outline: none; transition: border-color 0.15s; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--bg); }
+  .modal-actions { display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem; }
+  .modal-actions .btn { padding: 0.75rem 1.25rem; font-size: 0.75rem; }
+  .modal-note { font-family: var(--mono); font-size: 0.68rem; color: var(--text-dim); line-height: 1.6; margin-bottom: 1.2rem; }
+
+  /* ── MISC ── */
+  .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--text-dim); font-family: var(--mono); font-size: 0.75rem; }
+  [contenteditable] { outline: none; border-bottom: 1px dashed transparent; transition: border-color 0.15s; cursor: text; }
+  [contenteditable]:hover { border-bottom-color: var(--border); }
+  [contenteditable]:focus { border-bottom-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="site-tag">Structured Cabling · WiFi Infrastructure</div>
+    <h1 id="proj-title" contenteditable="true" spellcheck="false"></h1>
+    <div id="proj-subtitle" class="subtitle" contenteditable="true" spellcheck="false"></div>
+  </div>
+  <div class="header-right">
+    <div class="stat-box">
+      <div class="label">Total APs</div>
+      <div class="value" id="stat-total">–</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Complete</div>
+      <div class="value complete" id="stat-complete">–</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Overall</div>
+      <div class="value in-progress" id="stat-pct">–</div>
+    </div>
+  </div>
+</div>
+
+<div class="overall-bar-wrap">
+  <div class="overall-bar-label">
+    <span>Overall Project Progress</span>
+    <span id="overall-step-pct">—</span>
+  </div>
+  <div class="bar-track overall">
+    <div class="bar-fill" id="overall-bar" style="width:0%"></div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <button class="btn primary" onclick="openModal('building')">+ Building</button>
+  <button class="btn" onclick="openModal('floor')">+ Floor</button>
+  <button class="btn" onclick="openModal('weights')">⚖ Weights</button>
+  <div class="toolbar-sep"></div>
+  <button class="btn" onclick="exportCSV()">Export CSV</button>
+  <span class="sync-status" id="sync-status"></span>
+</div>
+
+<div class="steps-legend" id="steps-legend"></div>
+
+<div id="buildings-container">
+  <div class="empty-state">Loading…</div>
+</div>
+
+<!-- ADD BUILDING MODAL -->
+<div class="modal-overlay" id="modal-building">
+  <div class="modal">
+    <h2>Add Building</h2>
+    <div class="form-group">
+      <label>Building Name</label>
+      <input type="text" id="input-building-name" placeholder="e.g. North Tower" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('building')">Cancel</button>
+      <button class="btn primary" onclick="addBuilding()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD FLOOR MODAL -->
+<div class="modal-overlay" id="modal-floor">
+  <div class="modal">
+    <h2>Add Floor</h2>
+    <div class="form-group">
+      <label>Building</label>
+      <select id="input-floor-building"></select>
+    </div>
+    <div class="form-group">
+      <label>Floor Name</label>
+      <input type="text" id="input-floor-name" placeholder="e.g. 7th Floor" />
+    </div>
+    <div class="form-group">
+      <label>Number of Access Points</label>
+      <input type="number" id="input-floor-aps" min="1" max="200" placeholder="e.g. 12" inputmode="numeric" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('floor')">Cancel</button>
+      <button class="btn primary" onclick="addFloor()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- WEIGHTS MODAL -->
+<div class="modal-overlay" id="modal-weights">
+  <div class="modal">
+    <h2>Task Effort Weights</h2>
+    <p class="modal-note">Higher numbers = more impact on progress %. Reflects real effort — pulling cable counts more than mounting a bracket.</p>
+    <div class="form-group"><label>Cable Pull</label><input type="number" id="weight-pull" min="1" max="20" inputmode="numeric" /></div>
+    <div class="form-group"><label>Termination</label><input type="number" id="weight-term" min="1" max="20" inputmode="numeric" /></div>
+    <div class="form-group"><label>Mount</label><input type="number" id="weight-mount" min="1" max="20" inputmode="numeric" /></div>
+    <div class="form-group"><label>Cert Test</label><input type="number" id="weight-cert" min="1" max="20" inputmode="numeric" /></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('weights')">Cancel</button>
+      <button class="btn primary" onclick="saveWeights()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ CONFIG ═══
+// The Apps Script web app URL. If you ever make a NEW deployment (instead of editing
+// the existing one), paste its URL here.
+const API_URL = 'https://script.google.com/macros/s/AKfycbyZGIF6Qti6Bwpt_LcRx9mkbyZZt0Zm9PaXzhgnWqcqCGpC0HpnIX1FxlRJeIu8w9mdZQ/exec';
+
+const STEPS       = ['pull', 'term', 'mount', 'cert'];
+const STEP_LABELS = ['Pull', 'Term', 'Mount', 'Cert'];
+const STEP_NAMES  = ['Cable Pull', 'Termination', 'Mount', 'Cert Test'];
+const DEFAULT_WEIGHTS = { pull: 4, term: 2, mount: 2, cert: 1 };
+const CACHE_KEY = 'apTracker.cache.v1';
+
+// ═══ STATE ═══
+let state = normalize({});
+let loadedOnce = false;
+let queue = [];        // changes not yet confirmed by the server
+let inFlight = null;   // changes currently being sent
+let flushTimer = null;
+let renderPending = false;
+
+function normalize(s) {
+  s = s || {};
+  if (!Array.isArray(s.buildings)) s.buildings = [];
+  if (!s.weights) s.weights = { ...DEFAULT_WEIGHTS };
+  s.buildings.forEach(b => {
+    if (!Array.isArray(b.floors)) b.floors = [];
+    b.floors.forEach(f => { f.steps = Object.assign({ pull: 0, term: 0, mount: 0, cert: 0 }, f.steps || {}); });
+  });
+  return s;
+}
+
+// Must match applyOp() in Code.gs
+function applyOp(state, op) {
+  const findB = id => state.buildings.find(b => b.id === id);
+  const findF = id => { for (const b of state.buildings) { const f = b.floors.find(f => f.id === id); if (f) return f; } return null; };
+  switch (op.t) {
+    case 'addBuilding': if (!findB(op.id)) state.buildings.push({ id: op.id, name: op.name, floors: [] }); break;
+    case 'delBuilding': state.buildings = state.buildings.filter(b => b.id !== op.id); break;
+    case 'addFloor': { const b = findB(op.bId); if (b && !b.floors.find(f => f.id === op.id)) b.floors.push({ id: op.id, name: op.name, aps: op.aps, steps: { pull: 0, term: 0, mount: 0, cert: 0 } }); break; }
+    case 'delFloor': { const b = findB(op.bId); if (b) b.floors = b.floors.filter(f => f.id !== op.id); break; }
+    case 'step': { const f = findF(op.id); if (f) f.steps[op.step] = Math.max(0, Math.min(op.val, f.aps)); break; }
+    case 'reorder': {
+      const b = findB(op.bId); if (!b) break;
+      const byId = {}; b.floors.forEach(f => byId[f.id] = f);
+      const ordered = op.order.filter(id => byId[id]).map(id => byId[id]);
+      const extras = b.floors.filter(f => op.order.indexOf(f.id) === -1);
+      b.floors = ordered.concat(extras); break;
+    }
+    case 'title':    state.projTitle = op.v; break;
+    case 'subtitle': state.projSubtitle = op.v; break;
+    case 'weights':  state.weights = op.w; break;
+  }
+}
+
+// ═══ LOCAL CACHE ═══
+function persist() {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ state, queue: (inFlight || []).concat(queue) }));
+  } catch (e) {}
+}
+function restoreCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return false;
+    const c = JSON.parse(raw);
+    state = normalize(c.state);
+    queue = Array.isArray(c.queue) ? c.queue : [];
+    return true;
+  } catch (e) { return false; }
+}
+
+// ═══ SYNC ═══
+function setStatus(msg, type) {
+  const el = document.getElementById('sync-status');
+  el.textContent = msg;
+  el.className = 'sync-status ' + (type || '');
+}
+
+// A change made on this device: apply instantly, then queue it for the server.
+function change(op) {
+  const coalesce = ['title', 'subtitle', 'weights'];
+  if (coalesce.includes(op.t)) queue = queue.filter(q => q.t !== op.t);
+  applyOp(state, op);
+  queue.push(op);
+  persist();
+  render(true);
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(flush, 700);
+}
+
+async function flush() {
+  if (inFlight || !queue.length) return;
+  inFlight = queue.splice(0);
+  setStatus('Saving…', 'saving');
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // plain text avoids a CORS preflight
+      body: JSON.stringify({ ops: inFlight })
+    });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error);
+    inFlight = null;
+    adopt(j.state);
+    setStatus('Saved ✓', 'ok');
+    setTimeout(() => { if (document.getElementById('sync-status').textContent === 'Saved ✓') setStatus(''); }, 2500);
+  } catch (e) {
+    console.error('Save failed:', e);
+    queue = inFlight.concat(queue);
+    inFlight = null;
+    persist();
+    setStatus('Offline — will retry', 'error');
+    clearTimeout(flushTimer);
+    flushTimer = setTimeout(flush, 10000);
+    return;
+  }
+  if (queue.length) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 300); }
+}
+
+// Take the server's copy as the truth, then re-apply anything we haven't saved yet.
+function adopt(serverState) {
+  const s = normalize(JSON.parse(JSON.stringify(serverState || {})));
+  (inFlight || []).concat(queue).forEach(op => applyOp(s, op));
+  state = s;
+  loadedOnce = true;
+  persist();
+  render(false);
+}
+
+async function refresh() {
+  try {
+    const res = await fetch(API_URL);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error);
+    adopt(j.state);
+    if (!queue.length && !inFlight && document.getElementById('sync-status').className.includes('error')) setStatus('');
+  } catch (e) {
+    console.error('Refresh failed:', e);
+    setStatus(loadedOnce ? 'Offline — showing last saved copy' : 'Could not reach server', 'error');
+  }
+}
+
+// ═══ HELPERS ═══
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+function isMobile() { return window.innerWidth <= 640; }
+function isEditing() {
+  const a = document.activeElement;
+  return a && (a.classList.contains('step-input') || a.classList.contains('step-input-mobile'));
+}
+
+// ═══ MODALS ═══
+function openModal(type) {
+  if (type === 'floor') {
+    if (!state.buildings.length) { alert('Add a building first.'); return; }
+    document.getElementById('input-floor-building').innerHTML =
+      state.buildings.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  }
+  if (type === 'weights') {
+    const w = state.weights;
+    STEPS.forEach(s => document.getElementById('weight-' + s).value = w[s]);
+  }
+  document.getElementById('modal-' + type).classList.add('open');
+}
+function closeModal(type) { document.getElementById('modal-' + type).classList.remove('open'); }
+
+// ═══ ACTIONS ═══
+function addBuilding() {
+  const name = document.getElementById('input-building-name').value.trim();
+  if (!name) return;
+  document.getElementById('input-building-name').value = '';
+  closeModal('building');
+  change({ t: 'addBuilding', id: uid(), name });
+}
+
+function addFloor() {
+  const bId  = document.getElementById('input-floor-building').value;
+  const name = document.getElementById('input-floor-name').value.trim();
+  const aps  = parseInt(document.getElementById('input-floor-aps').value);
+  if (!name || !aps || aps < 1) return;
+  document.getElementById('input-floor-name').value = '';
+  document.getElementById('input-floor-aps').value  = '';
+  closeModal('floor');
+  change({ t: 'addFloor', bId, id: uid(), name, aps });
+}
+
+function updateStep(floorId, step, val) {
+  const num = parseInt(val);
+  change({ t: 'step', id: floorId, step, val: isNaN(num) ? 0 : num });
+}
+
+function deleteFloor(bId, floorId) {
+  if (!confirm('Delete this floor?')) return;
+  change({ t: 'delFloor', bId, id: floorId });
+}
+
+function deleteBuilding(bId) {
+  if (!confirm('Delete this building and all its floors?')) return;
+  change({ t: 'delBuilding', id: bId });
+}
+
+function saveWeights() {
+  const w = {};
+  STEPS.forEach(s => w[s] = Math.max(1, parseInt(document.getElementById('weight-' + s).value) || 1));
+  closeModal('weights');
+  change({ t: 'weights', w });
+}
+
+// ═══ CALCULATIONS ═══
+function totalWeight() { const w = state.weights; return STEPS.reduce((sum, s) => sum + w[s], 0); }
+function doneWeighted(f) { const w = state.weights; return STEPS.reduce((sum, s) => sum + (f.steps[s] || 0) * w[s], 0); }
+function floorPct(f) { return f.aps ? Math.round(doneWeighted(f) / (f.aps * totalWeight()) * 100) : 0; }
+function buildingPct(b) {
+  const possible = b.floors.reduce((sum, f) => sum + f.aps * totalWeight(), 0);
+  const done = b.floors.reduce((sum, f) => sum + doneWeighted(f), 0);
+  return possible ? Math.round(done / possible * 100) : 0;
+}
+function overallStats() {
+  let totalAPs = 0, possible = 0, done = 0, certified = 0;
+  for (const b of state.buildings) for (const f of b.floors) {
+    totalAPs += f.aps;
+    possible += f.aps * totalWeight();
+    done += doneWeighted(f);
+    certified += f.steps.cert || 0;
+  }
+  return { totalAPs, certified, pct: possible ? Math.round(done / possible * 100) : 0 };
+}
+
+// ═══ DRAG & DROP (desktop) ═══
+let dragSrcFloorId = null, dragSrcBuildingId = null;
+function initDrag() {
+  document.querySelectorAll('tr[draggable="true"]').forEach(row => {
+    row.addEventListener('dragstart', e => {
+      dragSrcFloorId = row.dataset.floorId;
+      dragSrcBuildingId = row.dataset.buildingId;
+      setTimeout(() => row.classList.add('dragging'), 0);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    row.addEventListener('dragend', () => {
+      row.classList.remove('dragging');
+      document.querySelectorAll('tr.drag-over').forEach(r => r.classList.remove('drag-over'));
+    });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      document.querySelectorAll('tr.drag-over').forEach(r => r.classList.remove('drag-over'));
+      if (row.dataset.floorId !== dragSrcFloorId) row.classList.add('drag-over');
+    });
+    row.addEventListener('drop', e => {
+      e.preventDefault();
+      const targetId = row.dataset.floorId;
+      if (dragSrcFloorId === targetId || dragSrcBuildingId !== row.dataset.buildingId) return;
+      const b = state.buildings.find(b => b.id === dragSrcBuildingId);
+      if (!b) return;
+      const order = b.floors.map(f => f.id);
+      const from = order.indexOf(dragSrcFloorId), to = order.indexOf(targetId);
+      order.splice(from, 1);
+      order.splice(to, 0, dragSrcFloorId);
+      change({ t: 'reorder', bId: b.id, order });
+    });
+  });
+}
+
+// ═══ RENDER ═══
+let openBuildings = {};
+function toggleBuilding(id) { openBuildings[id] = openBuildings[id] === false; render(true); }
+
+function stepInput(f, s, cls, extra) {
+  const full = f.steps[s] === f.aps && f.aps > 0;
+  return `<input type="number" class="${cls} ${full ? 'full' : ''}" data-fid="${f.id}" data-step="${s}"
+    min="0" max="${f.aps}" value="${f.steps[s] || ''}" ${extra || ''}
+    onchange="updateStep('${f.id}','${s}',this.value)">`;
+}
+
+function renderFloorDesktop(f, bId) {
+  const fp = floorPct(f);
+  return `<tr draggable="true" data-floor-id="${f.id}" data-building-id="${bId}">
+    <td><span class="drag-handle">⠿</span></td>
+    <td class="floor-name-cell">${esc(f.name)}</td>
+    <td class="floor-ap-count">${f.aps}</td>
+    ${STEPS.map(s => `<td class="step-cell">${stepInput(f, s, 'step-input')}</td>`).join('')}
+    <td class="floor-pct-cell">
+      <div class="floor-pct-val ${fp === 100 ? 'complete' : ''}">${fp}%</div>
+      <div class="bar-track floor"><div class="bar-fill ${fp === 100 ? 'complete' : ''}" style="width:${fp}%"></div></div>
+    </td>
+    <td class="action-cell"><button class="del-btn" onclick="deleteFloor('${bId}','${f.id}')">✕</button></td>
+  </tr>`;
+}
+
+function renderFloorMobile(f, bId) {
+  const fp = floorPct(f);
+  return `<div class="floor-card">
+    <div class="floor-card-header">
+      <div class="floor-card-name">${esc(f.name)}</div>
+      <div class="floor-card-meta">
+        <span style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim)">${f.aps} APs</span>
+        <span class="floor-card-pct ${fp === 100 ? 'complete' : ''}">${fp}%</span>
+        <button class="del-btn" onclick="deleteFloor('${bId}','${f.id}')">✕</button>
+      </div>
+    </div>
+    <div class="floor-card-bar"><div class="floor-card-bar-fill ${fp === 100 ? 'complete' : ''}" style="width:${fp}%"></div></div>
+    <div class="step-rows">
+      ${STEPS.map((s, i) => `<div class="step-row">
+        <span class="step-row-label">${STEP_NAMES[i]}</span>
+        ${stepInput(f, s, 'step-input-mobile', 'inputmode="numeric"')}
+        <span class="step-row-fraction">${f.steps[s] || 0} / ${f.aps}</span>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// userAction=true: this device just changed something, so redraw now and keep focus
+// on whatever field the person moved to. userAction=false: data arrived from the
+// server, so wait if someone is mid-typing in a field.
+function render(userAction) {
+  if (!userAction && isEditing()) { renderPending = true; return; }
+  renderPending = false;
+
+  // remember focus so tabbing between fields isn't interrupted
+  const a = document.activeElement;
+  const focusKey = a && a.dataset && a.dataset.fid ? [a.dataset.fid, a.dataset.step] : null;
+
+  const stats = overallStats();
+  const w = state.weights;
+
+  // Titles (don't overwrite while someone is editing them)
+  const titleEl = document.getElementById('proj-title');
+  const subEl = document.getElementById('proj-subtitle');
+  if (document.activeElement !== titleEl) titleEl.textContent = state.projTitle || (loadedOnce ? 'Untitled Project' : '');
+  if (document.activeElement !== subEl) subEl.textContent = state.projSubtitle || (loadedOnce ? 'Access Point Deployment Tracker' : '');
+  document.title = (state.projTitle ? state.projTitle + ' · ' : '') + 'AP Tracker';
+
+  document.getElementById('steps-legend').innerHTML = STEPS.map((s, i) =>
+    `<div class="legend-item"><div class="legend-dot"></div>${STEP_NAMES[i]}<span style="color:var(--accent);margin-left:0.25rem">×${w[s]}</span></div>`
+  ).join('');
+
+  document.getElementById('stat-total').textContent = stats.totalAPs;
+  document.getElementById('stat-complete').textContent = stats.certified;
+  const pctEl = document.getElementById('stat-pct');
+  pctEl.textContent = stats.pct + '%';
+  pctEl.className = 'value ' + (stats.pct === 100 ? 'complete' : 'in-progress');
+  const bar = document.getElementById('overall-bar');
+  bar.style.width = stats.pct + '%';
+  bar.className = 'bar-fill' + (stats.pct === 100 ? ' complete' : '');
+  document.getElementById('overall-step-pct').textContent = stats.pct + '% weighted complete';
+
+  const container = document.getElementById('buildings-container');
+  if (!state.buildings.length) {
+    container.innerHTML = loadedOnce
+      ? '<div class="empty-state">No buildings yet. Tap <strong>+ Building</strong> to get started.</div>'
+      : '<div class="empty-state">Loading…</div>';
+    return;
+  }
+
+  const mobile = isMobile();
+  container.innerHTML = state.buildings.map(b => {
+    const pct = buildingPct(b);
+    const isOpen = openBuildings[b.id] !== false;
+
+    let floorsHtml;
+    if (!b.floors.length) {
+      floorsHtml = `<div class="empty-state" style="padding:1.5rem">No floors added yet.</div>`;
+    } else if (mobile) {
+      floorsHtml = b.floors.map(f => renderFloorMobile(f, b.id)).join('');
+    } else {
+      floorsHtml = `<div style="padding:0.5rem 0.75rem 0.75rem">
+        <table class="floors-table">
+          <thead><tr>
+            <th style="width:20px"></th><th>Floor / Zone</th><th class="center">APs</th>
+            ${STEP_LABELS.map(l => `<th class="center">${l}</th>`).join('')}
+            <th>Progress</th><th></th>
+          </tr></thead>
+          <tbody>${b.floors.map(f => renderFloorDesktop(f, b.id)).join('')}</tbody>
+        </table>
+      </div>`;
+    }
+
+    return `<div class="building">
+      <div class="building-header" onclick="toggleBuilding('${b.id}')">
+        <span class="building-toggle">${isOpen ? '▾' : '▸'}</span>
+        <span class="building-name">${esc(b.name)}</span>
+        <div class="building-meta">
+          <span class="building-floor-count">${b.floors.length} floor${b.floors.length !== 1 ? 's' : ''}</span>
+          <div class="building-bar-wrap"><div class="bar-track" style="height:5px">
+            <div class="bar-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div>
+          </div></div>
+          <span class="building-pct ${pct === 100 ? 'complete' : ''}">${pct}%</span>
+          <button class="del-btn" onclick="event.stopPropagation();deleteBuilding('${b.id}')">✕</button>
+        </div>
+      </div>
+      <div class="building-body ${isOpen ? 'open' : ''}">${floorsHtml}</div>
+    </div>`;
+  }).join('');
+
+  if (!mobile) initDrag();
+
+  if (focusKey) {
+    const el = container.querySelector(`[data-fid="${focusKey[0]}"][data-step="${focusKey[1]}"]`);
+    if (el) el.focus();
+  }
+}
+
+// ═══ TITLE EDITING ═══
+['proj-title', 'proj-subtitle'].forEach(id => {
+  const el = document.getElementById(id);
+  const t = id === 'proj-title' ? 'title' : 'subtitle';
+  el.addEventListener('input', () => change({ t, v: el.textContent }));
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+});
+
+// ═══ EXPORT ═══
+function exportCSV() {
+  const rows = [['Building', 'Floor', 'APs', 'Cable Pull', 'Termination', 'Mount', 'Cert Test', '% Complete']];
+  for (const b of state.buildings) for (const f of b.floors)
+    rows.push([b.name, f.name, f.aps, f.steps.pull || 0, f.steps.term || 0, f.steps.mount || 0, f.steps.cert || 0, floorPct(f) + '%']);
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = (state.projTitle || 'ap-tracker').replace(/[^\w\- ]+/g, '').trim() + '.csv';
+  a.click();
+}
+
+// ═══ EVENTS ═══
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+document.getElementById('input-building-name').addEventListener('keydown', e => { if (e.key === 'Enter') addBuilding(); });
+document.getElementById('input-floor-name').addEventListener('keydown', e => { if (e.key === 'Enter') addFloor(); });
+document.addEventListener('focusout', () => setTimeout(() => { if (renderPending && !isEditing()) render(false); }, 0));
+let lastMobile = isMobile();
+window.addEventListener('resize', () => { if (isMobile() !== lastMobile) { lastMobile = isMobile(); render(false); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+setInterval(() => { if (document.visibilityState === 'visible' && !queue.length && !inFlight) refresh(); }, 60000);
+
+// ═══ START ═══
+if (restoreCache()) loadedOnce = true;   // show the last copy instantly
+render(false);
+refresh();                               // then pull the latest
+if (queue.length) flush();               // and send anything left over from last time
+</script>
+</body>
+</html>
